@@ -13,7 +13,9 @@ jobs:
         with: { python-version: "3.12" }
       - name: Draw
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-        run: python .github/gen.py --fetch
+        run: |
+          pip install -q pillow
+          python .github/gen.py --fetch
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"

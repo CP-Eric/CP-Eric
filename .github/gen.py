@@ -4,9 +4,11 @@
   python .github/gen.py --fetch    refreshes it first (GH_TOKEN; the Actions token is enough)
 
 Only the public contribution calendar is used. No repo names, no commit messages.
-Every cat here is original pixel art, drawn in this file.
+Every cat here is original pixel art, drawn in this file. Needs Pillow (avatar).
 """
+import base64
 import collections
+import io
 import datetime as dt
 import html
 import json
@@ -193,38 +195,63 @@ def longcat(p, w):
 
 
 # ---------------------------------------------------------------- hero
+PEEK = [  # a cat peeking over the edge of the card
+    ".kk......kk.",
+    "kook....kook",
+    "kopokkkkopok",
+    "koooooooooook",
+    "kooGgooogGook",
+    "koooowpwooook",
+]
+
+
+def avatar_uri():
+    from PIL import Image
+    im = Image.open(ROOT / "assets" / "anya.png").convert("RGB").resize((240, 240), Image.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=82, optimize=True)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
 def hero(p, s, phone=False):
     w = 420 if phone else 846
-    h = 340 if phone else 236
-    b = f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="12" fill="{p["panel"]}" stroke="{p["line"]}"/>'
-    cell = 5.0
-    gw, gh = 27 * cell, len(CAT_FACE) * cell
-    cx, cy = (w / 2 - gw / 2, 20) if phone else (26, 34)
-    b += pixels(CAT_FACE, p, cx, cy, cell)
-    # blink: overlay closed-eye rows briefly
-    blink = [CAT_FACE[i] if i not in CAT_FACE_BLINK else CAT_FACE_BLINK[i] for i in range(len(CAT_FACE))]
-    b += f'<g class="k">{pixels([blink[9], blink[10]], p, cx, cy + 9 * cell, cell)}</g>'
-    dx, dy = cx + gw - 8, cy + gh - 6
-    b += (f'<circle class="pulse" cx="{dx}" cy="{dy}" r="8" fill="{p["green"]}"/>'
-          f'<circle cx="{dx}" cy="{dy}" r="9" fill="{p["green"]}" stroke="{p["panel"]}" stroke-width="4"/>')
+    h = 380 if phone else 280
+    top = 44
+    b = f'<rect x=".5" y="{top + .5}" width="{w - 1}" height="{h - top - 1}" rx="12" fill="{p["panel"]}" stroke="{p["line"]}"/>'
+    # pixel cat peeking over the top edge, paws on the border
+    cell = 6.5
+    px = w - 150 if not phone else w - 110
+    b += pixels(PEEK, p, px, top - 6 * cell + 2, cell)
+    for pxx in (px - 3, px + 10 * cell):
+        b += (f'<rect x="{pxx:.1f}" y="{top - 4}" width="{3.4 * cell:.1f}" height="{1.8 * cell:.1f}" rx="4" '
+              f'fill="{p["acc"]}" stroke="{p["outline"]}" stroke-width="1.5"/>')
+    av = 112 if phone else 132
+    ax, ay = (w / 2, top + 76) if phone else (92, top + 92)
+    r = av / 2
+    b += (f'<clipPath id="av"><circle cx="{ax}" cy="{ay}" r="{r}"/></clipPath>'
+          f'<circle cx="{ax}" cy="{ay}" r="{r + 4}" fill="none" stroke="{p["acc"]}" stroke-width="2.5"/>'
+          f'<image href="{avatar_uri()}" x="{ax - r}" y="{ay - r}" width="{av}" height="{av}" clip-path="url(#av)"/>')
+    dx, dy = ax + r * .72, ay + r * .72
+    b += (f'<circle class="pulse" cx="{dx}" cy="{dy}" r="9" fill="{p["green"]}"/>'
+          f'<circle cx="{dx}" cy="{dy}" r="10" fill="{p["green"]}" stroke="{p["panel"]}" stroke-width="4"/>')
     if phone:
-        tx, anc, y0 = w / 2, "middle", 156
+        tx, anc, y0 = w / 2, "middle", top + 168
     else:
-        tx, anc, y0 = 196, "start", 62
+        tx, anc, y0 = 190, "start", top + 62
     b += text(tx, y0, "Riku", p["fg"], 34, 700, anc)
     b += text(tx, y0 + 30, "Software Engineer III", p["acc"], 19, 600, anc)
-    b += text(tx, y0 + 56, "Code Resolverist · professional keyboard cat", p["mut"], 14.5, 400, anc)
-    b += text(tx, y0 + 78, "Philippines · UTC+8 · i can has deploy?", p["mut"], 14.5, 400, anc)
+    b += text(tx, y0 + 56, "Code Resolverist · DevSecOps · professional keyboard cat", p["mut"], 13.5 if phone else 14.5, 400, anc)
+    b += text(tx, y0 + 78, "Philippines · UTC+8 · i can has deploy?", p["mut"], 13.5 if phone else 14.5, 400, anc)
     if not phone:
-        rows = [("lives", "9/9"), ("naps", "16h/day"), ("on-call", "the cat")]
+        rows = [("uptime", "99.9%"), ("lives", "9/9"), ("on-call", "me + cat")]
         for i, (k, v) in enumerate(rows):
-            yy = 50 + i * 30
-            b += text(w - 150, yy, k, p["mut"], 13) + text(w - 24, yy, v, p["fg"], 13.5, 600, "end", True)
+            yy = top + 56 + i * 30
+            b += text(w - 160, yy, k, p["mut"], 13) + text(w - 24, yy, v, p["fg"], 13.5, 600, "end", True)
     by, bh = h - 56, 40
     b += (f'<rect x="16" y="{by}" width="{w - 32}" height="{bh}" rx="8" fill="{p["green"]}"/>'
           f'<circle cx="38" cy="{by + bh / 2}" r="5" fill="#fff"/>')
     b += text(54, by + 26, "All systems purring", "#fff", 15.5, 700)
-    b += text(w - 30, by + 26, "*except the 3 AM zoomies", "#ffffffcc", 13.5, 500, "end")
+    b += text(w - 30, by + 26, "*except sleep" if phone else "*except sleep and the 3 AM zoomies", "#ffffffcc", 13.5, 500, "end")
     return svg(w, h, b)
 
 
@@ -367,6 +394,44 @@ def incidents(p, phone=False):
     return svg(w, h, b)
 
 
+# ---------------------------------------------------------------- security posture
+FINDINGS = [
+    ("CRITICAL", "red", "Admin panel at /admin, login admin:admin", "fixed"),
+    ("HIGH", "orange", "JWT signed with the secret 'secret'", "fixed"),
+    ("MEDIUM", "gold", "Access-Control-Allow-Origin: * (we trust everyone)", "fixed"),
+    ("LOW", "blue", "Stack trace leaks my sleep schedule", "won't fix"),
+    ("INFO", "mut", "Port 22 open. So is my calendar.", "accepted"),
+]
+
+
+def security(p, phone=False):
+    w = 420 if phone else 846
+    pad = 16 if phone else 24
+    rh = 62 if phone else 46
+    top = 60
+    h = top + rh * len(FINDINGS) + 48
+    orange = "#db6d28" if p["bg"] == "#0d1117" else "#bc4c00"
+    col = dict(red=p["red"], orange=orange, gold=p["gold"], blue=p["blue"], mut=p["mut"])
+    b = card(w, h, p, "Security posture", "authorized test · my own app")
+    for i, (sev, c, msg, st) in enumerate(FINDINGS):
+        y = top + i * rh
+        b += f'<path d="M1 {y + .5}H{w - 1}" stroke="{p["line"]}"/>'
+        cc = col[c]
+        pw = len(sev) * 8.2 + 28
+        py = y + (12 if phone else 13)
+        b += (f'<rect x="{pad}" y="{py}" width="{pw:.1f}" height="21" rx="10.5" fill="{cc}" fill-opacity=".16" stroke="{cc}" stroke-opacity=".6"/>'
+              f'<circle cx="{pad + 10}" cy="{py + 10.5}" r="3" fill="{cc}"/>')
+        b += text(pad + 18, py + 15, sev, cc, 11, 700, extra=' letter-spacing=".6"')
+        ok = st == "fixed"
+        b += text(w - pad, py + 15, ("✓ " if ok else "– ") + st, p["green"] if ok else p["mut"], 13, 600, "end")
+        if phone:
+            b += text(pad, y + 52, msg if len(msg) <= 50 else msg[:47] + "...", p["fg"], 12.5, 400, mono=True)
+        else:
+            b += text(pad + 112, py + 15, msg, p["fg"], 13.5, 400, mono=True)
+    b += text(pad, h - 18, "3/5 fixed · 0 open criticals · scope signed before every scan", p["mut"], 11.5 if phone else 12.5)
+    return svg(w, h, b)
+
+
 # ---------------------------------------------------------------- dependencies
 DEPS = [
     ("languages", [("Python", "^3.12"), ("TypeScript", "^5"), ("Dart", "^3"), ("Rust", "^1"), ("SQL", "*")]),
@@ -412,7 +477,10 @@ def dependencies(p, phone=False):
         if items is None:
             if cat == "treats":
                 b += f'<path d="M{pad} {y - 9.5}H{w - pad}" stroke="{p["line"]}" stroke-dasharray="3 4"/>' if False else ""
-                c1, cw1 = chip(p, x, y, "catnip", "critical", stroke=p["red"], vcol=p["red"])
+                c0, cw0 = chip(p, x, y, "coffee", "critical", stroke=p["red"], vcol=p["red"])
+                b += c0
+                x += cw0 + 8
+                c1, cw1 = chip(p, x, y, "catnip", "also critical", stroke=p["red"], vcol=p["red"])
                 b += c1
                 x += cw1 + 8
                 if phone:
@@ -448,7 +516,7 @@ def readme(s):
         return (f'<picture>{ph}<source media="(prefers-color-scheme: dark)" srcset="./assets/{name}-dark.svg{v}">'
                 f'<img src="./assets/{name}-light.svg{v}" width="846" alt="{esc(alt)}"></picture>')
 
-    return f"""{pic("hero", "Riku, Software Engineer III and Code Resolverist, with a smug pixel cat as avatar. Status: all systems purring, except the 3 AM zoomies.")}
+    return f"""{pic("hero", "Riku, Software Engineer III and Code Resolverist, with an Anya avatar and a pixel cat peeking over the card. Status: all systems purring, except the 3 AM zoomies.")}
 
 {pic("metrics", f"{n(s['total'])} contributions in the past year. Longest streak {s['streak']} days. {s['naps']} nap days. Record: {s['best_day']['count']} contributions in one day.")}
 
@@ -463,7 +531,12 @@ def readme(s):
 
 {pic("incidents", "Incident log. Critical: cat walked across keyboard and force-pushed to main, reverted. High: coffee mug knocked off desk, mopped. Medium: laptop occupied by cat, won't fix. Low: 3 AM zoomies paged on-call, accepted. Info: if it fits it sits, it fit in the server rack.")}
 
-{pic("deps", "Dependencies: Python, TypeScript, Dart, Rust, SQL, FastAPI, Celery, PostgreSQL, Redis, React, Vue, Vite, Tailwind, Docker, GitHub Actions, nginx, n8n, Linux, OIDC, ZITADEL, TLS. Treats: catnip (critical), sleep (16 hours, cat only), cheezburger (i can has).")}
+{pic("security", "Security posture from an authorized test of my own app. Critical: admin panel with admin:admin, fixed. High: JWT signed with secret, fixed. Medium: CORS star, fixed. Low: stack trace leaks my sleep schedule, won't fix. Info: port 22 open, accepted.")}
+
+> [!IMPORTANT]
+> Every scan runs with written authorization and a signed scope. Pentesting without permission is just a crime with extra steps. (Same rule for the cat.)
+
+{pic("deps", "Dependencies: Python, TypeScript, Dart, Rust, SQL, FastAPI, Celery, PostgreSQL, Redis, React, Vue, Vite, Tailwind, Docker, GitHub Actions, nginx, n8n, Linux, OIDC, ZITADEL, TLS. Treats: coffee (critical), catnip (also critical), sleep (16 hours, cat only), cheezburger (i can has).")}
 
 ```diff
 + added    one (1) cat to the on-call rotation
@@ -494,6 +567,7 @@ def main():
             (OUT / f"pawprints-{sfx}.svg").write_text(pawprints(p, s, days, phone), encoding="utf8")
             (OUT / f"weekdays-{sfx}.svg").write_text(weekdays(p, s, phone), encoding="utf8")
             (OUT / f"incidents-{sfx}.svg").write_text(incidents(p, phone), encoding="utf8")
+            (OUT / f"security-{sfx}.svg").write_text(security(p, phone), encoding="utf8")
             (OUT / f"deps-{sfx}.svg").write_text(dependencies(p, phone), encoding="utf8")
         (OUT / f"longcat-{mode}.svg").write_text(longcat(p, 846), encoding="utf8")
     (ROOT / "README.md").write_text(readme(s), encoding="utf8")
